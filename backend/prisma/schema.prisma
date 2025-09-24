@@ -1,0 +1,68 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(cuid())
+  name         String
+  email        String   @unique
+  passwordHash String
+  role         Role     @default(DRIVER)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  reports      Report[]
+}
+
+model Report {
+  id           String   @id @default(cuid())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id])
+  description  String
+  locationLat  Float
+  locationLng  Float
+  imageUrl     String?
+  status       ReportStatus @default(PENDING)
+  createdAt    DateTime @default(now())
+}
+
+model Alert {
+  id           String   @id @default(cuid())
+  title        String
+  message      String
+  locationLat  Float
+  locationLng  Float
+  createdBy    String
+  createdAt    DateTime @default(now())
+  expiresAt    DateTime?
+}
+
+model TrafficData {
+  id              String   @id @default(cuid())
+  areaId          String
+  avgSpeed        Float
+  congestionLevel Int
+  timestamp       DateTime
+}
+
+model Area {
+  id            String   @id @default(cuid())
+  name          String
+  polygonGeoJSON Json
+}
+
+enum Role {
+  ADMIN
+  DRIVER
+}
+
+enum ReportStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+

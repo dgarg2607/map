@@ -1,0 +1,68 @@
+version: "3.9"
+
+services:
+  db:
+    image: postgres:16
+    container_name: stf-db
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-stf}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-stfpassword}
+      POSTGRES_DB: ${POSTGRES_DB:-stf}
+    ports:
+      - "5432:5432"
+    volumes:
+      - stf_pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-stf}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build: ./backend
+    container_name: stf-backend
+    depends_on:
+      db:
+        condition: service_healthy
+      ml-service:
+        condition: service_started
+    env_file:
+      - ./.env
+      - ./backend/.env
+    ports:
+      - "4000:4000"
+    volumes:
+      - ./backend:/app
+      - /app/node_modules
+    command: sh -c "pnpm install && pnpm run dev"
+
+  frontend:
+    build: ./frontend
+    container_name: stf-frontend
+    depends_on:
+      - backend
+    env_file:
+      - ./.env
+      - ./frontend/.env
+    ports:
+      - "5173:5173"
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+    command: sh -c "pnpm install && pnpm run dev -- --host"
+
+  ml-service:
+    build: ./ml-service
+    container_name: stf-ml
+    env_file:
+      - ./.env
+      - ./ml-service/.env
+    ports:
+      - "5001:5001"
+    volumes:
+      - ./ml-service:/app
+    command: sh -c "pip install -r requirements.txt && python app.py"
+
+volumes:
+  stf_pg_data:
+

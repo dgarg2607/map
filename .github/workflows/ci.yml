@@ -1,0 +1,52 @@
+name: CI
+
+on:
+  push:
+    branches: ["main", "master"]
+  pull_request:
+    branches: ["main", "master"]
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: stf
+          POSTGRES_PASSWORD: stfpassword
+          POSTGRES_DB: stf
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd="pg_isready -U stf" --health-interval=10s --health-timeout=5s --health-retries=5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 18
+          cache: 'pnpm'
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+          run_install: false
+      - name: Install backend deps
+        working-directory: backend
+        run: pnpm install
+      - name: Generate Prisma client and migrate
+        working-directory: backend
+        env:
+          DATABASE_URL: postgresql://stf:stfpassword@localhost:5432/stf?schema=public
+        run: |
+          npx prisma generate
+          npx prisma migrate deploy
+      - name: Run backend tests
+        working-directory: backend
+        env:
+          DATABASE_URL: postgresql://stf:stfpassword@localhost:5432/stf?schema=public
+          JWT_ACCESS_SECRET: test_access
+          JWT_REFRESH_SECRET: test_refresh
+        run: pnpm test -- --ci
+      - name: Lint backend
+        working-directory: backend
+        run: pnpm run lint
+
